@@ -1,0 +1,1918 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>debug.ai — AI Code Fixer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=Syne:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+ 
+<style>
+/* ============================================================
+   RESET & ROOT
+============================================================ */
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+ 
+:root {
+  --bg:        #070710;
+  --bg2:       #0c0c1a;
+  --bg3:       #10101e;
+  --surface:   #13132a;
+  --surface2:  #1a1a35;
+  --border:    #1f1f42;
+  --border2:   #2d2d60;
+  --text:      #e8e8f8;
+  --text-dim:  #7070a0;
+  --text-mute: #3a3a60;
+  --cyan:      #00e5ff;
+  --cyan2:     #00b8d4;
+  --cyan-gl:   rgba(0,229,255,0.15);
+  --cyan-gs:   rgba(0,229,255,0.06);
+  --purple:    #b794f4;
+  --purple-gl: rgba(183,148,244,0.12);
+  --green:     #00e676;
+  --green-gl:  rgba(0,230,118,0.12);
+  --red:       #ff5252;
+  --red-gl:    rgba(255,82,82,0.12);
+  --orange:    #ffab40;
+  --orange-gl: rgba(255,171,64,0.1);
+  --yellow:    #ffd740;
+  --mono:      'JetBrains Mono', monospace;
+  --display:   'Syne', sans-serif;
+  --radius:    10px;
+  --radius-sm: 6px;
+}
+ 
+html { scroll-behavior: smooth; }
+ 
+body {
+  font-family: var(--display);
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+  cursor: default;
+}
+ 
+/* ============================================================
+   ANIMATED BACKGROUND
+============================================================ */
+.bg-canvas {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+ 
+.bg-orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(80px);
+  opacity: 0.35;
+  animation: orb-drift 20s ease-in-out infinite alternate;
+}
+.bg-orb:nth-child(1) {
+  width: 600px; height: 600px;
+  background: radial-gradient(circle, rgba(0,229,255,0.3), transparent 70%);
+  top: -200px; left: -150px;
+  animation-duration: 25s;
+}
+.bg-orb:nth-child(2) {
+  width: 500px; height: 500px;
+  background: radial-gradient(circle, rgba(183,148,244,0.25), transparent 70%);
+  bottom: -100px; right: -100px;
+  animation-duration: 18s;
+  animation-direction: alternate-reverse;
+}
+.bg-orb:nth-child(3) {
+  width: 300px; height: 300px;
+  background: radial-gradient(circle, rgba(0,230,118,0.15), transparent 70%);
+  top: 50%; left: 50%;
+  transform: translate(-50%,-50%);
+  animation-duration: 30s;
+}
+ 
+@keyframes orb-drift {
+  0%   { transform: translate(0, 0) scale(1); }
+  33%  { transform: translate(40px, -30px) scale(1.05); }
+  66%  { transform: translate(-20px, 50px) scale(0.95); }
+  100% { transform: translate(30px, 20px) scale(1.02); }
+}
+ 
+.bg-grid {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(0,229,255,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,229,255,0.03) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse 80% 80% at 50% 50%, black 30%, transparent 100%);
+}
+ 
+/* ============================================================
+   CUSTOM SCROLLBAR
+============================================================ */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 99px; }
+::-webkit-scrollbar-thumb:hover { background: var(--cyan2); }
+ 
+/* ============================================================
+   HEADER
+============================================================ */
+header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 28px;
+  background: rgba(7,7,16,0.85);
+  backdrop-filter: blur(20px) saturate(1.5);
+  border-bottom: 1px solid var(--border);
+}
+ 
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+}
+ 
+.logo-mark {
+  position: relative;
+  width: 32px; height: 32px;
+  background: linear-gradient(135deg, var(--cyan), var(--purple));
+  border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 16px;
+  box-shadow: 0 0 20px rgba(0,229,255,0.35), 0 0 60px rgba(0,229,255,0.1);
+  animation: logo-pulse 3s ease-in-out infinite;
+}
+@keyframes logo-pulse {
+  0%, 100% { box-shadow: 0 0 20px rgba(0,229,255,0.35), 0 0 60px rgba(0,229,255,0.1); }
+  50% { box-shadow: 0 0 30px rgba(0,229,255,0.5), 0 0 80px rgba(0,229,255,0.15); }
+}
+ 
+.logo-text {
+  font-family: var(--mono);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+  letter-spacing: -0.5px;
+}
+.logo-text span { color: var(--cyan); }
+ 
+.header-center {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 4px;
+}
+ 
+.model-btn {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 5px 14px;
+  border-radius: 5px;
+  border: none;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: all 0.2s;
+  letter-spacing: 0.3px;
+}
+.model-btn.active {
+  background: linear-gradient(135deg, var(--cyan), var(--cyan2));
+  color: #000;
+  box-shadow: 0 0 12px var(--cyan-gl);
+}
+.model-btn:not(.active):hover { color: var(--text); }
+ 
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+ 
+.status-dot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-dim);
+}
+.status-dot::before {
+  content: '';
+  width: 7px; height: 7px;
+  background: var(--green);
+  border-radius: 50%;
+  box-shadow: 0 0 8px var(--green);
+  animation: blink 2s ease-in-out infinite;
+}
+@keyframes blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+ 
+.theme-toggle {
+  width: 34px; height: 34px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-dim);
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 15px;
+  transition: all 0.2s;
+}
+.theme-toggle:hover { border-color: var(--border2); color: var(--text); }
+ 
+/* ============================================================
+   MAIN LAYOUT
+============================================================ */
+.app {
+  position: relative;
+  z-index: 1;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 28px 24px 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+ 
+/* ============================================================
+   HERO SECTION
+============================================================ */
+.hero {
+  text-align: center;
+  padding: 20px 0 8px;
+  animation: hero-in 0.7s ease both;
+}
+@keyframes hero-in {
+  from { opacity: 0; transform: translateY(-20px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+ 
+.hero-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--mono);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 2.5px;
+  color: var(--cyan);
+  background: var(--cyan-gs);
+  border: 1px solid rgba(0,229,255,0.2);
+  padding: 6px 14px;
+  border-radius: 99px;
+  margin-bottom: 18px;
+}
+.hero-badge-dot {
+  width: 5px; height: 5px;
+  background: var(--cyan);
+  border-radius: 50%;
+  animation: blink 1.5s infinite;
+  box-shadow: 0 0 6px var(--cyan);
+}
+ 
+.hero h1 {
+  font-family: var(--display);
+  font-size: clamp(36px, 6vw, 60px);
+  font-weight: 800;
+  letter-spacing: -3px;
+  line-height: 1;
+  margin-bottom: 12px;
+}
+ 
+.hero h1 .gradient {
+  background: linear-gradient(90deg, var(--cyan) 0%, var(--purple) 50%, var(--cyan) 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: gradient-flow 4s linear infinite;
+}
+@keyframes gradient-flow {
+  from { background-position: 0% center; }
+  to   { background-position: 200% center; }
+}
+ 
+.hero-sub {
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--text-dim);
+  letter-spacing: 0.3px;
+}
+.hero-sub span { color: var(--cyan); }
+ 
+/* ============================================================
+   LANGUAGE BAR
+============================================================ */
+.lang-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: center;
+  flex-wrap: wrap;
+  animation: hero-in 0.7s 0.1s ease both;
+}
+ 
+.lang-badge {
+  position: relative;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 6px 14px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: all 0.18s;
+  letter-spacing: 0.3px;
+}
+.lang-badge:hover {
+  border-color: var(--border2);
+  color: var(--text);
+  background: var(--surface2);
+}
+.lang-badge.active {
+  border-color: var(--cyan);
+  color: var(--cyan);
+  background: var(--cyan-gs);
+  box-shadow: 0 0 0 1px rgba(0,229,255,0.1);
+}
+ 
+/* ============================================================
+   EDITOR SECTION
+============================================================ */
+.editors {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  animation: hero-in 0.7s 0.15s ease both;
+}
+ 
+@media (max-width: 880px) {
+  .editors { grid-template-columns: 1fr; }
+}
+ 
+/* ============================================================
+   PANEL
+============================================================ */
+.panel {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  transition: border-color 0.3s, box-shadow 0.3s;
+  min-height: 360px;
+}
+.panel:focus-within,
+.panel:hover {
+  border-color: var(--border2);
+}
+.panel.output-active {
+  border-color: rgba(0,229,255,0.25);
+  box-shadow: 0 0 40px rgba(0,229,255,0.04);
+}
+ 
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg3);
+  flex-shrink: 0;
+}
+ 
+.panel-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  color: var(--text-dim);
+}
+ 
+.indicator {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+}
+.ind-red    { background: #ff5f57; box-shadow: 0 0 6px #ff5f57; }
+.ind-yellow { background: #ffbd2e; box-shadow: 0 0 6px #ffbd2e; }
+.ind-green  { background: var(--green); box-shadow: 0 0 6px var(--green); }
+.ind-cyan   { background: var(--cyan); box-shadow: 0 0 6px var(--cyan); animation: blink 2s infinite; }
+ 
+.panel-pills {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+ 
+.mini-btn {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: all 0.15s;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+}
+.mini-btn:hover { border-color: var(--border2); color: var(--text); background: var(--surface); }
+.mini-btn.success { border-color: var(--green); color: var(--green); background: var(--green-gl); }
+ 
+/* ============================================================
+   TEXTAREA
+============================================================ */
+.code-area {
+  flex: 1;
+  display: flex;
+  position: relative;
+}
+ 
+.line-nums {
+  flex-shrink: 0;
+  padding: 16px 0;
+  width: 44px;
+  text-align: right;
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--text-mute);
+  background: var(--bg3);
+  border-right: 1px solid var(--border);
+  user-select: none;
+  overflow: hidden;
+}
+.line-nums span {
+  display: block;
+  padding-right: 10px;
+}
+ 
+textarea {
+  flex: 1;
+  resize: none;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--text);
+  padding: 16px 16px;
+  tab-size: 2;
+  caret-color: var(--cyan);
+  min-height: 260px;
+}
+textarea::placeholder { color: var(--text-mute); }
+ 
+/* ============================================================
+   ERROR DESC BAR
+============================================================ */
+.error-bar {
+  padding: 8px 14px;
+  border-top: 1px solid var(--border);
+  background: var(--bg3);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.error-bar-label {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--red);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  flex-shrink: 0;
+}
+.error-bar input {
+  flex: 1;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 6px 10px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text);
+  outline: none;
+  transition: border-color 0.2s;
+}
+.error-bar input:focus { border-color: rgba(255,82,82,0.4); }
+.error-bar input::placeholder { color: var(--text-mute); }
+ 
+/* ============================================================
+   STATUS BAR
+============================================================ */
+.status-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 14px;
+  border-top: 1px solid var(--border);
+  background: var(--bg3);
+  flex-shrink: 0;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-mute);
+  gap: 10px;
+}
+.sb-item { display: flex; align-items: center; gap: 4px; }
+.sb-item.highlight { color: var(--cyan); }
+.sb-item.ok { color: var(--green); }
+.sb-item.err { color: var(--red); }
+ 
+/* ============================================================
+   OUTPUT PANEL INTERNALS
+============================================================ */
+.output-placeholder {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 40px;
+  text-align: center;
+}
+.placeholder-icon {
+  font-size: 40px;
+  opacity: 0.2;
+  animation: float 4s ease-in-out infinite;
+}
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+.placeholder-text {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--text-mute);
+  line-height: 1.8;
+}
+ 
+/* TABS */
+.output-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg3);
+  flex-shrink: 0;
+}
+.out-tab {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  padding: 10px 18px;
+  cursor: pointer;
+  color: var(--text-mute);
+  border-bottom: 2px solid transparent;
+  transition: all 0.15s;
+  position: relative;
+}
+.out-tab:hover { color: var(--text-dim); }
+.out-tab.active { color: var(--cyan); border-bottom-color: var(--cyan); }
+.out-tab .badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px; height: 16px;
+  background: var(--red);
+  color: #fff;
+  border-radius: 99px;
+  font-size: 9px;
+  font-weight: 700;
+  margin-left: 5px;
+  vertical-align: middle;
+}
+ 
+.output-body { flex: 1; overflow: auto; display: flex; flex-direction: column; }
+ 
+/* CODE TAB */
+.fixed-code-wrap {
+  position: relative;
+  flex: 1;
+}
+.fixed-code {
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1.65;
+  padding: 16px 16px 16px 60px;
+  white-space: pre-wrap;
+  word-break: break-all;
+  color: var(--text);
+  min-height: 200px;
+  counter-reset: fixline;
+}
+.fixed-line {
+  display: block;
+  position: relative;
+  counter-increment: fixline;
+}
+.fixed-line::before {
+  content: counter(fixline);
+  position: absolute;
+  left: -44px;
+  width: 34px;
+  text-align: right;
+  color: var(--text-mute);
+  font-size: 11px;
+  user-select: none;
+}
+.fixed-line.changed {
+  background: rgba(0,230,118,0.06);
+  border-left: 2px solid var(--green);
+  margin-left: -2px;
+  padding-left: 2px;
+}
+ 
+.copy-fab {
+  position: absolute;
+  top: 10px; right: 10px;
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  padding: 5px 12px;
+  border-radius: 5px;
+  border: 1px solid var(--border2);
+  background: var(--surface);
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.copy-fab:hover { border-color: var(--cyan); color: var(--cyan); background: var(--cyan-gs); }
+.copy-fab.ok { border-color: var(--green); color: var(--green); background: var(--green-gl); }
+ 
+/* DIFF TAB */
+.diff-wrap {
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.65;
+  flex: 1;
+}
+.diff-hunk-header {
+  padding: 4px 16px;
+  background: rgba(183,148,244,0.07);
+  color: var(--purple);
+  font-size: 10px;
+  border-top: 1px solid rgba(183,148,244,0.15);
+  border-bottom: 1px solid rgba(183,148,244,0.15);
+}
+.diff-line {
+  display: flex;
+  align-items: flex-start;
+  padding: 1px 16px;
+  gap: 10px;
+}
+.diff-line.add  { background: rgba(0,230,118,0.07); }
+.diff-line.del  { background: rgba(255,82,82,0.07); }
+.diff-line.same { }
+.diff-sym { width: 12px; flex-shrink: 0; font-weight: 700; }
+.diff-line.add  .diff-sym { color: var(--green); }
+.diff-line.del  .diff-sym { color: var(--red); }
+.diff-line.same .diff-sym { color: var(--text-mute); }
+.diff-code.add  { color: var(--green); }
+.diff-code.del  { color: var(--red); opacity: 0.7; }
+.diff-code.same { color: var(--text-dim); }
+.diff-ln { width: 32px; text-align: right; color: var(--text-mute); font-size: 10px; flex-shrink: 0; }
+ 
+/* EXPLAIN TAB */
+.explain-wrap {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1;
+}
+.explain-summary {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--cyan);
+  background: var(--cyan-gs);
+  border: 1px solid rgba(0,229,255,0.15);
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  margin-bottom: 4px;
+  line-height: 1.6;
+}
+.bug-card {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  border-left: 3px solid var(--red);
+  transition: border-color 0.2s;
+}
+.bug-card:hover { border-left-color: var(--orange); }
+.bug-idx {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--red);
+  background: var(--red-gl);
+  padding: 2px 7px;
+  border-radius: 4px;
+  flex-shrink: 0;
+  letter-spacing: 0.5px;
+}
+.bug-body { flex: 1; }
+.bug-issue {
+  font-size: 13px;
+  color: var(--text);
+  font-weight: 500;
+  margin-bottom: 6px;
+  line-height: 1.5;
+}
+.bug-loc {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--orange);
+  margin-bottom: 5px;
+}
+.bug-fix {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--green);
+  line-height: 1.6;
+}
+.bug-fix code {
+  background: rgba(0,230,118,0.08);
+  padding: 0 4px;
+  border-radius: 3px;
+}
+.bug-severity {
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  padding: 2px 7px;
+  border-radius: 3px;
+  flex-shrink: 0;
+  align-self: flex-start;
+}
+.sev-high   { background: var(--red-gl); color: var(--red); border: 1px solid rgba(255,82,82,0.2); }
+.sev-medium { background: var(--orange-gl); color: var(--orange); border: 1px solid rgba(255,171,64,0.2); }
+.sev-low    { background: var(--green-gl); color: var(--green); border: 1px solid rgba(0,230,118,0.2); }
+ 
+/* ============================================================
+   ACTION ROW
+============================================================ */
+.action-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  animation: hero-in 0.7s 0.2s ease both;
+}
+ 
+.btn-primary {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--cyan);
+  color: #000;
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  padding: 13px 36px;
+  border-radius: 8px;
+  border: none;
+  cursor: pointer;
+  overflow: hidden;
+  transition: all 0.2s;
+  box-shadow:
+    0 0 30px rgba(0,229,255,0.3),
+    0 4px 20px rgba(0,229,255,0.2);
+}
+.btn-primary::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, rgba(255,255,255,0.15), transparent);
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.btn-primary:hover { transform: translateY(-2px); box-shadow: 0 0 50px rgba(0,229,255,0.45), 0 8px 30px rgba(0,229,255,0.25); }
+.btn-primary:hover::before { opacity: 1; }
+.btn-primary:active { transform: translateY(0); }
+.btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: none; }
+ 
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--surface);
+  color: var(--text-dim);
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 13px 20px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.btn-secondary:hover { border-color: var(--border2); color: var(--text); background: var(--surface2); }
+ 
+/* LOADING */
+.progress-track {
+  width: 100%;
+  height: 2px;
+  background: var(--border);
+  border-radius: 99px;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.progress-track.active { opacity: 1; }
+.progress-bar {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, var(--cyan), var(--purple), var(--cyan));
+  background-size: 200% 100%;
+  animation: progress-shimmer 1.5s linear infinite;
+  transition: width 0.4s ease;
+}
+@keyframes progress-shimmer {
+  from { background-position: 0% center; }
+  to   { background-position: 200% center; }
+}
+ 
+/* SPINNER */
+.spinner {
+  width: 15px; height: 15px;
+  border: 2px solid rgba(0,0,0,0.25);
+  border-top-color: #000;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+  display: inline-block;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+ 
+/* ============================================================
+   STATS ROW
+============================================================ */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  animation: hero-in 0.7s 0.25s ease both;
+}
+@media (max-width: 700px) {
+  .stats-grid { grid-template-columns: repeat(2, 1fr); }
+}
+ 
+.stat-card {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: border-color 0.3s;
+}
+.stat-card:hover { border-color: var(--border2); }
+ 
+.stat-val {
+  font-family: var(--mono);
+  font-size: 26px;
+  font-weight: 800;
+  color: var(--cyan);
+  line-height: 1;
+  letter-spacing: -1px;
+}
+ 
+.stat-label {
+  font-family: var(--mono);
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  color: var(--text-mute);
+}
+ 
+.stat-delta {
+  font-family: var(--mono);
+  font-size: 9px;
+  color: var(--green);
+}
+ 
+/* ============================================================
+   TOAST
+============================================================ */
+.toast-container {
+  position: fixed;
+  bottom: 24px; right: 24px;
+  z-index: 999;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.toast {
+  font-family: var(--mono);
+  font-size: 12px;
+  padding: 10px 16px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface2);
+  color: var(--text);
+  backdrop-filter: blur(12px);
+  animation: toast-in 0.3s ease both;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+  max-width: 300px;
+}
+.toast.ok    { border-color: rgba(0,230,118,0.3); }
+.toast.error { border-color: rgba(255,82,82,0.3); color: var(--red); }
+@keyframes toast-in {
+  from { opacity: 0; transform: translateX(20px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+@keyframes toast-out {
+  from { opacity: 1; transform: translateX(0); }
+  to   { opacity: 0; transform: translateX(20px); }
+}
+ 
+/* ============================================================
+   ERROR ALERT
+============================================================ */
+.alert {
+  padding: 12px 16px;
+  background: var(--red-gl);
+  border: 1px solid rgba(255,82,82,0.25);
+  border-radius: var(--radius-sm);
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--red);
+  display: none;
+}
+.alert.visible { display: block; }
+ 
+/* ============================================================
+   HISTORY PANEL
+============================================================ */
+.history-section {
+  animation: hero-in 0.7s 0.3s ease both;
+}
+.section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.section-title {
+  font-family: var(--mono);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  color: var(--text-dim);
+}
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.history-item {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.history-item:hover { border-color: var(--border2); background: var(--bg3); }
+.hi-lang {
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--cyan);
+  flex-shrink: 0;
+}
+.hi-preview {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text-dim);
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hi-meta {
+  font-family: var(--mono);
+  font-size: 9px;
+  color: var(--text-mute);
+  flex-shrink: 0;
+}
+.hi-bugs {
+  font-family: var(--mono);
+  font-size: 9px;
+  color: var(--red);
+  background: var(--red-gl);
+  padding: 2px 6px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+ 
+/* ============================================================
+   FOOTER
+============================================================ */
+footer {
+  position: relative;
+  z-index: 1;
+  text-align: center;
+  padding: 20px 24px;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-mute);
+  border-top: 1px solid var(--border);
+  letter-spacing: 0.5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+footer a { color: var(--text-dim); text-decoration: none; transition: color 0.15s; }
+footer a:hover { color: var(--cyan); }
+ 
+/* ============================================================
+   UTILITY
+============================================================ */
+.hidden { display: none !important; }
+.flex1 { flex: 1; }
+.sep {
+  width: 1px;
+  background: var(--border);
+  align-self: stretch;
+  flex-shrink: 0;
+}
+</style>
+</head>
+<body>
+ 
+<!-- BACKGROUND -->
+<div class="bg-canvas">
+  <div class="bg-orb"></div>
+  <div class="bg-orb"></div>
+  <div class="bg-orb"></div>
+</div>
+<div class="bg-grid"></div>
+ 
+<!-- HEADER -->
+<header>
+  <a class="logo" href="#">
+    <div class="logo-mark">⚡</div>
+    <span class="logo-text">debug<span>.ai</span></span>
+  </a>
+ 
+  <div class="header-center">
+    <button class="model-btn active" data-model="claude" onclick="setModel(this)">Claude</button>
+    <button class="model-btn" data-model="gpt4" onclick="setModel(this)">GPT-4</button>
+    <button class="model-btn" data-model="gemini" onclick="setModel(this)">Gemini</button>
+  </div>
+ 
+  <div class="header-right">
+    <div class="status-dot">API Ready</div>
+  </div>
+</header>
+ 
+<!-- MAIN APP -->
+<div class="app">
+ 
+  <!-- HERO -->
+  <div class="hero">
+    <div class="hero-badge">
+      <div class="hero-badge-dot"></div>
+      AI-Powered · Real-time Debug · Free
+    </div>
+    <h1>Fix your code.<br><span class="gradient">Instantly.</span></h1>
+    <p class="hero-sub">// Paste → Analyze → Fixed &nbsp;·&nbsp; <span>Powered by Claude AI</span></p>
+  </div>
+ 
+  <!-- LANGUAGE SELECTOR -->
+  <div class="lang-bar" id="langBar">
+    <button class="lang-badge active" data-lang="python"     onclick="setLang(this)">Python</button>
+    <button class="lang-badge"        data-lang="javascript" onclick="setLang(this)">JavaScript</button>
+    <button class="lang-badge"        data-lang="typescript" onclick="setLang(this)">TypeScript</button>
+    <button class="lang-badge"        data-lang="java"       onclick="setLang(this)">Java</button>
+    <button class="lang-badge"        data-lang="cpp"        onclick="setLang(this)">C++</button>
+    <button class="lang-badge"        data-lang="go"         onclick="setLang(this)">Go</button>
+    <button class="lang-badge"        data-lang="rust"       onclick="setLang(this)">Rust</button>
+    <button class="lang-badge"        data-lang="php"        onclick="setLang(this)">PHP</button>
+    <button class="lang-badge"        data-lang="sql"        onclick="setLang(this)">SQL</button>
+    <button class="lang-badge"        data-lang="other"      onclick="setLang(this)">Other</button>
+  </div>
+ 
+  <!-- EDITORS -->
+  <div class="editors">
+ 
+    <!-- INPUT PANEL -->
+    <div class="panel" id="inputPanel">
+      <div class="panel-header">
+        <div class="panel-title">
+          <div class="indicator ind-red"></div>
+          <div class="indicator ind-yellow"></div>
+          <div class="indicator ind-green"></div>
+          &nbsp;Buggy Code
+        </div>
+        <div class="panel-pills">
+          <button class="mini-btn" onclick="loadExample()">Example</button>
+          <button class="mini-btn" onclick="formatCode()">Format</button>
+          <button class="mini-btn" onclick="clearInput()">Clear</button>
+        </div>
+      </div>
+ 
+      <div class="code-area">
+        <div class="line-nums" id="lineNums"></div>
+        <textarea
+          id="codeInput"
+          spellcheck="false"
+          autocomplete="off"
+          placeholder="// Paste your buggy code here...&#10;// Tôi sẽ phân tích và fix cho bạn ⚡"
+          oninput="onCodeInput()"
+          onscroll="syncScroll()"
+          onkeydown="handleTab(event)"></textarea>
+      </div>
+ 
+      <div class="error-bar">
+        <span class="error-bar-label">ERR:</span>
+        <input type="text" id="errorDesc" placeholder="Mô tả lỗi (tùy chọn): TypeError: cannot read property of undefined...">
+      </div>
+ 
+      <div class="status-bar">
+        <div class="sb-item" id="sbLines">0 lines</div>
+        <div class="sb-item" id="sbChars">0 chars</div>
+        <div class="sep"></div>
+        <div class="sb-item highlight" id="sbLang">python</div>
+        <div class="sb-item" id="sbModel">Claude</div>
+      </div>
+    </div>
+ 
+    <!-- OUTPUT PANEL -->
+    <div class="panel" id="outputPanel">
+      <div class="panel-header">
+        <div class="panel-title">
+          <div class="indicator ind-cyan"></div>
+          Fixed Code
+        </div>
+        <div class="panel-pills">
+          <button class="mini-btn hidden" id="copyFixedBtn" onclick="copyFixed()">⎘ Copy</button>
+          <button class="mini-btn hidden" id="downloadBtn" onclick="downloadFixed()">↓ Download</button>
+        </div>
+      </div>
+ 
+      <!-- Placeholder -->
+      <div class="output-placeholder" id="outputPlaceholder">
+        <div class="placeholder-icon">⚡</div>
+        <div class="placeholder-text">
+          Fixed code sẽ xuất hiện ở đây<br>
+          <span style="color:var(--text-mute);font-size:10px">Nhấn Fix My Code để bắt đầu</span>
+        </div>
+      </div>
+ 
+      <!-- Output Content -->
+      <div class="hidden flex1" id="outputContent" style="display:none;flex-direction:column;">
+        <div class="output-tabs">
+          <div class="out-tab active" data-tab="fixed"   onclick="switchTab(this)">Fixed</div>
+          <div class="out-tab"        data-tab="diff"    onclick="switchTab(this)">Diff <span class="badge" id="diffBadge" style="display:none">0</span></div>
+          <div class="out-tab"        data-tab="explain" onclick="switchTab(this)">Explain <span class="badge" id="bugBadge">0</span></div>
+        </div>
+ 
+        <div class="output-body">
+          <!-- FIXED TAB -->
+          <div id="tabFixed" class="fixed-code-wrap">
+            <button class="copy-fab" id="copyFab" onclick="copyFixed()">Copy</button>
+            <div class="fixed-code" id="fixedCodeEl"></div>
+          </div>
+ 
+          <!-- DIFF TAB -->
+          <div id="tabDiff" class="diff-wrap hidden"></div>
+ 
+          <!-- EXPLAIN TAB -->
+          <div id="tabExplain" class="explain-wrap hidden"></div>
+        </div>
+      </div>
+ 
+      <div class="status-bar">
+        <div class="sb-item" id="outStatusLeft">—</div>
+        <div class="sb-item" id="outStatusRight" style="color:var(--text-mute)">Powered by Claude</div>
+      </div>
+    </div>
+  </div>
+ 
+  <!-- PROGRESS -->
+  <div class="progress-track" id="progressTrack">
+    <div class="progress-bar" id="progressBar"></div>
+  </div>
+ 
+  <!-- ERROR ALERT -->
+  <div class="alert" id="alertEl"></div>
+ 
+  <!-- ACTION ROW -->
+  <div class="action-row">
+    <button class="btn-secondary" onclick="clearAll()">↺ Reset</button>
+    <button class="btn-primary" id="fixBtn" onclick="fixCode()">
+      <span id="btnIcon">⚡</span>
+      <span id="btnText">Fix My Code</span>
+    </button>
+    <button class="btn-secondary" onclick="shareCode()">⎘ Share</button>
+  </div>
+ 
+  <!-- STATS -->
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-val" id="statFixes">0</div>
+      <div class="stat-label">Fixes This Session</div>
+      <div class="stat-delta" id="statFixDelta"></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-val" id="statBugs">0</div>
+      <div class="stat-label">Bugs Detected</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-val" id="statTime">—</div>
+      <div class="stat-label">Last Fix Time</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-val" id="statLangs">1</div>
+      <div class="stat-label">Languages Used</div>
+    </div>
+  </div>
+ 
+  <!-- HISTORY -->
+  <div class="history-section" id="historySection" style="display:none">
+    <div class="section-header">
+      <div class="section-title">Recent Fixes</div>
+      <button class="mini-btn" onclick="clearHistory()">Clear</button>
+    </div>
+    <div class="history-list" id="historyList"></div>
+  </div>
+ 
+</div><!-- /app -->
+ 
+<!-- TOAST CONTAINER -->
+<div class="toast-container" id="toastContainer"></div>
+ 
+<footer>
+  <span>debug.ai &copy; 2025</span>
+  <span>·</span>
+  <span>Powered by <a href="https://anthropic.com" target="_blank">Claude AI</a></span>
+  <span>·</span>
+  <span>Dark Mode · JetBrains Mono</span>
+  <span>·</span>
+  <span style="color:var(--cyan)">v2.0</span>
+</footer>
+ 
+<!-- ============================================================
+     JAVASCRIPT
+============================================================ -->
+<script>
+/* ---- STATE ---- */
+let state = {
+  lang: 'python',
+  model: 'claude',
+  fixCount: 0,
+  bugCount: 0,
+  fixedRaw: '',
+  originalCode: '',
+  history: JSON.parse(localStorage.getItem('debugai_history') || '[]'),
+  langs: new Set(['python']),
+  activeTab: 'fixed',
+};
+ 
+/* ---- EXAMPLES ---- */
+const EXAMPLES = {
+  python: `def calculate_average(numbers):
+    total = 0
+    for num in numbers
+        total += num
+    average = total / len(numbers
+    return average
+ 
+scores = [85, 92, 78, 96, 88]
+print("Average:", calculate_average(scores))`,
+ 
+  javascript: `async function fetchUserData(userId) {
+  const response = await fetch('/api/users/' + userId)
+  const data = response.json()  // missing await
+  
+  if (data.sucess) {  // typo: sucess
+    console.log('User:', datta.name)  // typo: datta
+    return data
+  }
+}`,
+ 
+  typescript: `interface User {
+  id: number
+  name: string
+  email: string
+}
+ 
+function getUser(id: number): User {
+  const user = { id, name: "Alice" }
+  return user  // Missing email field — TS error
+}
+ 
+const u = getUser("123")  // Wrong type: string vs number
+console.log(u.email.toUpperCase())`,
+ 
+  java: `import java.util.ArrayList;
+ 
+public class Main {
+    public static void main(String[] args) {
+        int[] numbers = {1, 2, 3, 4, 5};
+        for (int i = 0; i <= numbers.length; i++) {
+            System.out.println(numbers[i]);  // ArrayIndexOutOfBoundsException
+        }
+        
+        String text = null;
+        System.out.println(text.length());  // NullPointerException
+    }
+}`,
+ 
+  cpp: `#include <iostream>
+#include <vector>
+using namespace std;
+ 
+int main() {
+    vector<int> nums = {1, 2, 3, 4, 5};
+    
+    for (int i = 0; i <= nums.size(); i++) {
+        cout << nums[i] << endl;  // Out of bounds
+    }
+    
+    int* ptr = new int(10);
+    delete ptr;
+    cout << *ptr << endl;  // Use after free
+    
+    return 0;
+}`,
+ 
+  go: `package main
+ 
+import "fmt"
+ 
+func divide(a, b int) int {
+    return a / b  // No zero check
+}
+ 
+func main() {
+    nums := []int{1, 2, 3}
+    fmt.Println(nums[5])  // Index out of range
+    
+    result := divide(10, 0)
+    fmt.Println(result)
+}`,
+ 
+  rust: `fn main() {
+    let v = vec![1, 2, 3];
+    let x = v[10];  // Index out of bounds at runtime
+    
+    let s = String::from("hello");
+    let r1 = &s;
+    let r2 = &mut s;  // Cannot borrow as mutable because also borrowed as immutable
+    println!("{} {}", r1, r2);
+}`,
+ 
+  php: `<?php
+function getUserById($id) {
+    $conn = mysqli_connect("localhost", "root", "", "mydb")
+    $query = "SELECT * FROM users WHERE id = " . $id;  // SQL injection!
+    $result = mysqli_query($conn, query);  // Missing $
+    return mysqli_fetch_assoc($result)
+}
+ 
+$user = getUserById($_GET['id']);
+echo $user['name'];`,
+ 
+  sql: `SELECT u.name, o.total, p.product_name
+FROM users u
+INNER JOIN orders o users.id = o.user_id  -- Missing ON keyword
+LEFT JOIN products p ON o.product_id == p.id  -- Wrong operator ==
+WHERE o.created_at > '2024-01-01'
+  AND o.status = 'completed'
+GROUP u.name  -- Missing BY
+HAVING COUNT(*) > 5
+ORDER BY o.total DESC`,
+ 
+  other: `function mysteriously_broken_code() {
+    // Replace this with your own code
+    const data = undefined
+    return data.length  // TypeError!
+}
+ 
+mysteriously_broken_code()`,
+};
+ 
+/* ---- INIT ---- */
+window.addEventListener('load', () => {
+  updateLineNums();
+  renderHistory();
+  updateStats();
+});
+ 
+/* ---- LANGUAGE ---- */
+function setLang(btn) {
+  document.querySelectorAll('.lang-badge').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  state.lang = btn.dataset.lang;
+  state.langs.add(state.lang);
+  document.getElementById('sbLang').textContent = state.lang;
+  document.getElementById('statLangs').textContent = state.langs.size;
+}
+ 
+/* ---- MODEL ---- */
+function setModel(btn) {
+  document.querySelectorAll('.model-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  state.model = btn.dataset.model;
+  document.getElementById('sbModel').textContent = btn.textContent;
+  document.getElementById('outStatusRight').textContent = 'Powered by ' + btn.textContent;
+}
+ 
+/* ---- CODE INPUT ---- */
+function onCodeInput() {
+  updateLineNums();
+  updateStats();
+}
+ 
+function updateLineNums() {
+  const ta = document.getElementById('codeInput');
+  const lines = (ta.value || '').split('\n');
+  const nums = document.getElementById('lineNums');
+  nums.innerHTML = lines.map((_, i) => `<span>${i + 1}</span>`).join('');
+}
+ 
+function syncScroll() {
+  const ta = document.getElementById('codeInput');
+  document.getElementById('lineNums').scrollTop = ta.scrollTop;
+}
+ 
+function handleTab(e) {
+  if (e.key === 'Tab') {
+    e.preventDefault();
+    const ta = document.getElementById('codeInput');
+    const start = ta.selectionStart;
+    const end = ta.selectionEnd;
+    ta.value = ta.value.substring(0, start) + '  ' + ta.value.substring(end);
+    ta.selectionStart = ta.selectionEnd = start + 2;
+    onCodeInput();
+  }
+}
+ 
+function updateStats() {
+  const txt = document.getElementById('codeInput').value;
+  const lines = txt ? txt.split('\n').length : 0;
+  document.getElementById('sbLines').textContent = lines + ' lines';
+  document.getElementById('sbChars').textContent = txt.length + ' chars';
+}
+ 
+/* ---- ACTIONS ---- */
+function loadExample() {
+  const code = EXAMPLES[state.lang] || EXAMPLES.other;
+  document.getElementById('codeInput').value = code;
+  onCodeInput();
+  toast('Example loaded · ' + state.lang, 'ok');
+}
+ 
+function clearInput() {
+  document.getElementById('codeInput').value = '';
+  onCodeInput();
+}
+ 
+function formatCode() {
+  const ta = document.getElementById('codeInput');
+  // Basic formatting: normalize indentation
+  const lines = ta.value.split('\n');
+  ta.value = lines.map(l => l.trimEnd()).join('\n').trim();
+  onCodeInput();
+  toast('Code formatted', 'ok');
+}
+ 
+function clearAll() {
+  clearInput();
+  document.getElementById('errorDesc').value = '';
+  document.getElementById('outputPlaceholder').classList.remove('hidden');
+  document.getElementById('outputPlaceholder').style.display = '';
+  document.getElementById('outputContent').classList.add('hidden');
+  document.getElementById('outputContent').style.display = 'none';
+  document.getElementById('outputPanel').classList.remove('output-active');
+  document.getElementById('copyFixedBtn').classList.add('hidden');
+  document.getElementById('downloadBtn').classList.add('hidden');
+  document.getElementById('alertEl').classList.remove('visible');
+  document.getElementById('outStatusLeft').textContent = '—';
+  state.fixedRaw = '';
+  state.originalCode = '';
+}
+ 
+/* ---- TAB SWITCHING ---- */
+function switchTab(btn) {
+  document.querySelectorAll('.out-tab').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+  state.activeTab = btn.dataset.tab;
+  document.getElementById('tabFixed').classList.add('hidden');
+  document.getElementById('tabDiff').classList.add('hidden');
+  document.getElementById('tabExplain').classList.add('hidden');
+  document.getElementById('tab' + capitalize(state.activeTab)).classList.remove('hidden');
+}
+ 
+function capitalize(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+ 
+/* ---- COPY / DOWNLOAD ---- */
+function copyFixed() {
+  if (!state.fixedRaw) return;
+  navigator.clipboard.writeText(state.fixedRaw).then(() => {
+    const btns = [document.getElementById('copyFab'), document.getElementById('copyFixedBtn')];
+    btns.forEach(b => { if (b) { b.textContent = '✓ Copied!'; b.classList.add('success'); } });
+    setTimeout(() => {
+      const fab = document.getElementById('copyFab');
+      const btn = document.getElementById('copyFixedBtn');
+      if (fab) { fab.textContent = 'Copy'; fab.classList.remove('success'); }
+      if (btn) { btn.textContent = '⎘ Copy'; btn.classList.remove('success'); }
+    }, 2000);
+    toast('Code copied to clipboard', 'ok');
+  });
+}
+ 
+function downloadFixed() {
+  if (!state.fixedRaw) return;
+  const ext = { python:'py', javascript:'js', typescript:'ts', java:'java', cpp:'cpp', go:'go', rust:'rs', php:'php', sql:'sql' };
+  const e = ext[state.lang] || 'txt';
+  const blob = new Blob([state.fixedRaw], { type: 'text/plain' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'fixed.' + e;
+  a.click();
+  toast('File downloaded · fixed.' + e, 'ok');
+}
+ 
+function shareCode() {
+  const code = document.getElementById('codeInput').value;
+  if (!code) { toast('No code to share', ''); return; }
+  const url = window.location.href.split('?')[0] + '?code=' + encodeURIComponent(btoa(code)) + '&lang=' + state.lang;
+  navigator.clipboard.writeText(url).then(() => toast('Share link copied!', 'ok'));
+}
+ 
+/* ---- TOAST ---- */
+function toast(msg, type = '') {
+  const el = document.createElement('div');
+  el.className = 'toast' + (type ? ' ' + type : '');
+  el.textContent = msg;
+  document.getElementById('toastContainer').appendChild(el);
+  setTimeout(() => {
+    el.style.animation = 'toast-out 0.3s ease forwards';
+    setTimeout(() => el.remove(), 300);
+  }, 3000);
+}
+ 
+/* ---- LOADING STATE ---- */
+let progressInterval = null;
+let progressVal = 0;
+ 
+function setLoading(on) {
+  const btn = document.getElementById('fixBtn');
+  const track = document.getElementById('progressTrack');
+  const bar = document.getElementById('progressBar');
+  btn.disabled = on;
+ 
+  if (on) {
+    track.classList.add('active');
+    progressVal = 0;
+    bar.style.width = '0%';
+    progressInterval = setInterval(() => {
+      progressVal = Math.min(progressVal + Math.random() * 8, 90);
+      bar.style.width = progressVal + '%';
+    }, 200);
+    document.getElementById('btnIcon').innerHTML = '<span class="spinner"></span>';
+    document.getElementById('btnText').textContent = 'Analyzing...';
+  } else {
+    clearInterval(progressInterval);
+    bar.style.width = '100%';
+    setTimeout(() => {
+      track.classList.remove('active');
+      bar.style.width = '0%';
+    }, 400);
+    document.getElementById('btnIcon').textContent = '⚡';
+    document.getElementById('btnText').textContent = 'Fix My Code';
+  }
+}
+ 
+/* ---- DIFF BUILDER ---- */
+function buildDiff(original, fixed) {
+  const oLines = original.split('\n');
+  const fLines = fixed.split('\n');
+  let html = `<div class="diff-hunk-header">@@ Diff between original and fixed @@</div>`;
+  const maxLen = Math.max(oLines.length, fLines.length);
+ 
+  for (let i = 0; i < maxLen; i++) {
+    const o = oLines[i];
+    const f = fLines[i];
+    const on = i + 1;
+ 
+    if (o === undefined) {
+      html += diffLine('+', on, f, 'add');
+    } else if (f === undefined) {
+      html += diffLine('-', on, o, 'del');
+    } else if (o !== f) {
+      html += diffLine('-', on, o, 'del');
+      html += diffLine('+', on, f, 'add');
+    } else {
+      html += diffLine(' ', on, o, 'same');
+    }
+  }
+  return html;
+}
+ 
+function diffLine(sym, ln, code, cls) {
+  return `<div class="diff-line ${cls}">
+    <span class="diff-ln">${ln}</span>
+    <span class="diff-sym">${sym}</span>
+    <span class="diff-code ${cls}">${escHtml(code || '')}</span>
+  </div>`;
+}
+ 
+/* ---- FIXED CODE RENDERER ---- */
+function renderFixedCode(original, fixed) {
+  const oLines = original.split('\n');
+  const fLines = fixed.split('\n');
+  const oSet = new Set(oLines);
+  return fLines.map(line => {
+    const changed = !oSet.has(line);
+    return `<span class="fixed-line${changed ? ' changed' : ''}">${escHtml(line)}</span>`;
+  }).join('\n');
+}
+ 
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+ 
+/* ---- HISTORY ---- */
+function addHistory(lang, code, bugsCount, fixedCode) {
+  const item = {
+    id: Date.now(),
+    lang,
+    preview: code.split('\n')[0].trim(),
+    bugs: bugsCount,
+    fixed: fixedCode,
+    code,
+    time: new Date().toLocaleTimeString(),
+  };
+  state.history.unshift(item);
+  if (state.history.length > 10) state.history.pop();
+  localStorage.setItem('debugai_history', JSON.stringify(state.history));
+  renderHistory();
+}
+ 
+function renderHistory() {
+  if (!state.history.length) {
+    document.getElementById('historySection').style.display = 'none';
+    return;
+  }
+  document.getElementById('historySection').style.display = 'block';
+  document.getElementById('historyList').innerHTML = state.history.map(item => `
+    <div class="history-item" onclick="restoreHistory(${item.id})">
+      <div class="hi-lang">${item.lang}</div>
+      <div class="hi-preview">${escHtml(item.preview)}</div>
+      <div class="hi-bugs">${item.bugs} bug${item.bugs !== 1 ? 's' : ''}</div>
+      <div class="hi-meta">${item.time}</div>
+    </div>
+  `).join('');
+}
+ 
+function restoreHistory(id) {
+  const item = state.history.find(h => h.id === id);
+  if (!item) return;
+  document.getElementById('codeInput').value = item.code;
+  // set lang
+  document.querySelectorAll('.lang-badge').forEach(b => {
+    b.classList.toggle('active', b.dataset.lang === item.lang);
+  });
+  state.lang = item.lang;
+  onCodeInput();
+  toast('Restored from history', 'ok');
+}
+ 
+function clearHistory() {
+  state.history = [];
+  localStorage.removeItem('debugai_history');
+  renderHistory();
+}
+ 
+/* ---- UPDATE STATS ---- */
+function updateStats() {
+  document.getElementById('statFixes').textContent = state.fixCount;
+  document.getElementById('statBugs').textContent = state.bugCount;
+  document.getElementById('statLangs').textContent = state.langs.size;
+}
+ 
+/* ---- MAIN FIX FUNCTION ---- */
+async function fixCode() {
+  const code = document.getElementById('codeInput').value.trim();
+  if (!code) {
+    toast('Paste your code first! 👆', '');
+    return;
+  }
+ 
+  const errorDesc = document.getElementById('errorDesc').value.trim();
+  state.originalCode = code;
+ 
+  document.getElementById('alertEl').classList.remove('visible');
+  setLoading(true);
+  const t0 = Date.now();
+ 
+  const systemPrompt = `You are an elite ${state.lang} debugging assistant. Analyze the provided buggy code and return ONLY a raw JSON object (no markdown, no backticks).
+ 
+JSON structure:
+{
+  "fixed_code": "complete fixed and working code",
+  "bugs": [
+    {
+      "line": "line number or range (e.g., '7' or '7-9')",
+      "issue": "clear description of the bug",
+      "fix": "what was changed to fix it",
+      "severity": "high|medium|low"
+    }
+  ],
+  "summary": "one concise sentence describing all fixes",
+  "changes_count": 3
+}
+ 
+Rules:
+- fixed_code must be complete, runnable, production-ready ${state.lang} code
+- List every bug separately in bugs array
+- severity: high=crashes/security, medium=wrong output, low=style/warning
+- Be precise about line numbers
+- If user described an error, address it specifically`;
+ 
+  const userMsg = `Language: ${state.lang}
+${errorDesc ? 'Error description: ' + errorDesc + '\n' : ''}
+Buggy code:
+${code}`;
+ 
+  try {
+    const resp = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        system: systemPrompt,
+        messages: [{ role: 'user', content: userMsg }]
+      })
+    });
+ 
+    if (!resp.ok) {
+      const err = await resp.json();
+      throw new Error(err.error?.message || 'API error ' + resp.status);
+    }
+ 
+    const data = await resp.json();
+    const rawText = (data.content || []).map(c => c.text || '').join('');
+ 
+    let parsed;
+    try {
+      const clean = rawText.replace(/^```(?:json)?\n?/, '').replace(/\n?```$/, '').trim();
+      parsed = JSON.parse(clean);
+    } catch {
+      parsed = {
+        fixed_code: rawText,
+        bugs: [{ line: '?', issue: 'Phân tích hoàn tất', fix: 'Xem code bên dưới', severity: 'medium' }],
+        summary: 'Code đã được phân tích',
+        changes_count: 1,
+      };
+    }
+ 
+    state.fixedRaw = parsed.fixed_code || '';
+    const bugs = parsed.bugs || [];
+    const elapsed = ((Date.now() - t0) / 1000).toFixed(1);
+ 
+    // Update state
+    state.fixCount++;
+    state.bugCount += bugs.length;
+    state.langs.add(state.lang);
+ 
+    // Update stats
+    document.getElementById('statFixes').textContent = state.fixCount;
+    document.getElementById('statBugs').textContent = state.bugCount;
+    document.getElementById('statLangs').textContent = state.langs.size;
+    document.getElementById('statTime').textContent = elapsed + 's';
+    document.getElementById('statFixDelta').textContent = '+1 this session';
+ 
+    // Status
+    document.getElementById('outStatusLeft').innerHTML =
+      `<span class="ok">✓ ${bugs.length} bug${bugs.length !== 1 ? 's' : ''} fixed in ${elapsed}s</span>`;
+ 
+    // Badge
+    document.getElementById('bugBadge').textContent = bugs.length;
+    document.getElementById('diffBadge').textContent = parsed.changes_count || bugs.length;
+    document.getElementById('diffBadge').style.display = '';
+ 
+    // FIXED TAB
+    document.getElementById('fixedCodeEl').innerHTML = renderFixedCode(state.originalCode, state.fixedRaw);
+ 
+    // DIFF TAB
+    document.getElementById('tabDiff').innerHTML = buildDiff(state.originalCode, state.fixedRaw);
+ 
+    // EXPLAIN TAB
+    const sevMap = { high: 'sev-high', medium: 'sev-medium', low: 'sev-low' };
+    let explainHtml = `<div class="explain-summary">// ${escHtml(parsed.summary || 'Analysis complete')}</div>`;
+    bugs.forEach((bug, i) => {
+      explainHtml += `
+      <div class="bug-card">
+        <div class="bug-idx">BUG ${String(i+1).padStart(2,'0')}</div>
+        <div class="bug-body">
+          <div class="bug-loc">Line ${escHtml(String(bug.line || '?'))}</div>
+          <div class="bug-issue">${escHtml(bug.issue || '')}</div>
+          <div class="bug-fix">→ ${escHtml(bug.fix || '')}</div>
+        </div>
+        <div class="bug-severity ${sevMap[bug.severity] || 'sev-medium'}">${(bug.severity || 'medium').toUpperCase()}</div>
+      </div>`;
+    });
+    document.getElementById('tabExplain').innerHTML = explainHtml;
+ 
+    // Show output
+    document.getElementById('outputPlaceholder').classList.add('hidden');
+    document.getElementById('outputContent').classList.remove('hidden');
+    document.getElementById('outputContent').style.display = 'flex';
+    document.getElementById('outputPanel').classList.add('output-active');
+    document.getElementById('copyFixedBtn').classList.remove('hidden');
+    document.getElementById('downloadBtn').classList.remove('hidden');
+ 
+    // Reset to fixed tab
+    switchTab(document.querySelectorAll('.out-tab')[0]);
+ 
+    // History
+    addHistory(state.lang, code, bugs.length, state.fixedRaw);
+ 
+    toast(`✓ Fixed ${bugs.length} bug${bugs.length !== 1 ? 's' : ''} in ${elapsed}s`, 'ok');
+ 
+  } catch (err) {
+    const alertEl = document.getElementById('alertEl');
+    alertEl.textContent = '⚠ ' + err.message;
+    alertEl.classList.add('visible');
+    toast('Error: ' + err.message, 'error');
+  }
+ 
+  setLoading(false);
+}
+ 
+/* ---- URL PARAMS ---- */
+(function loadFromUrl() {
+  const params = new URLSearchParams(location.search);
+  if (params.get('code')) {
+    try {
+      document.getElementById('codeInput').value = atob(params.get('code'));
+      if (params.get('lang')) {
+        const btn = document.querySelector(`[data-lang="${params.get('lang')}"]`);
+        if (btn) setLang(btn);
+      }
+      onCodeInput();
+      toast('Code loaded from share link', 'ok');
+    } catch {}
+  }
+})();
+</script>
+</body>
+</html>
